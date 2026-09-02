@@ -4,8 +4,8 @@ import Modal from "../Modal";
 import AssinaturaPad from "./AssinaturaPad";
 import FotoUpload from "./FotoUpload";
 import FotoCapturaOS from "../os/FotoCapturaOS";
+import VisualizadorFoto from "../os/VisualizadorFoto";
 import SeletorEquipamento from "../os/SeletorEquipamento";
-import FormularioMedicoes from "../os/FormularioMedicoes";
 import { criarOSRascunho, finalizarOS } from "../../services/os/osService";
 import { getAppointment } from "../../services/agenda/getAppointment";
 import {
@@ -66,9 +66,8 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
   const [osForm, setOsForm] = useState({ servicoExecutado: "", materiaisUtilizados: "" });
   const [erroOs, setErroOs] = useState("");
   const [salvando, setSalvando] = useState(false);
-  // eslint-disable-next-line no-unused-vars -- leitura fica sem uso enquanto a obrigatoriedade está desativada
-  const [medicoesValidas, setMedicoesValidas] = useState(true);
   const [nomeCliente, setNomeCliente] = useState("");
+  const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   // Estado do formulário de edição
   const [editForm, setEditForm] = useState(null);
@@ -230,20 +229,13 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
   function avancarParaFormulario() {
     setOsForm({ servicoExecutado: "", materiaisUtilizados: "" });
     setErroOs("");
-    setMedicoesValidas(true);
     setEtapa("formulario_os");
   }
 
   function avancarParaAssinatura() {
-    // Obrigatoriedades abaixo (descrição, medições/valores) temporariamente
-    // desativadas (2026-08-17) — a foto nunca mais foi obrigatória por
-    // categoria, já que virou um espaço só sem contagem mínima.
+    // Obrigatoriedade da descrição temporariamente desativada (2026-08-17).
     // if (!osForm.servicoExecutado.trim()) {
     //   setErroOs("Descreva o serviço executado antes de continuar.");
-    //   return;
-    // }
-    // if (!medicoesValidas) {
-    //   setErroOs("Preencha as medições obrigatórias e justifique os valores fora da faixa antes de continuar.");
     //   return;
     // }
     setErroOs("");
@@ -417,6 +409,26 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
                 onFotosChange={atualizarFotosGestor}
                 label="Fotos / Observações"
               />
+            )}
+
+            {/* Mesmas fotos/observações do gestor, em modo leitura para o técnico */}
+            {eTecnico && fotosEvento.length > 0 && (
+              <div>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">
+                  Fotos / Observações do gestor
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {fotosEvento.map((url, i) => (
+                    <img
+                      key={i}
+                      src={url}
+                      alt={`Observação ${i + 1}`}
+                      onClick={() => setFotoAmpliada(url)}
+                      className="w-20 h-20 object-cover rounded-xl border border-gray-200 cursor-pointer hover:opacity-80 transition-opacity"
+                    />
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* Registro fotográfico da OS (concluído) — exibe para técnico */}
@@ -684,17 +696,7 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
               />
             </div>
 
-            {/* Fotos da OS (antes/durante/depois) ficam disponíveis na etapa de detalhes */}
-
-            <FormularioMedicoes
-              empresaId={empresaId}
-              osId={evento.osId}
-              tipoServico={evento.tipo}
-              equipamentoId={evento.equipamentoId}
-              autorId={localStorage.getItem("usuarioId") || ""}
-              autorNome={localStorage.getItem("uid") || ""}
-              onValidoChange={setMedicoesValidas}
-            />
+            {/* Fotos da OS ficam disponíveis na etapa de detalhes */}
 
             <div className="flex gap-3 pt-1">
               <button onClick={() => setEtapa("detalhes")}
@@ -759,6 +761,8 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
         )}
 
       </div>
+
+      <VisualizadorFoto url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </Modal>
   );
 }

@@ -1,6 +1,6 @@
 import { db, storage } from "../../config/firebaseConfig";
 import {
-  collection, doc, getDocs, query, orderBy,
+  collection, doc, getDocs, query, orderBy, limit,
   runTransaction, serverTimestamp, increment,
 } from "firebase/firestore";
 import { ref, deleteObject } from "firebase/storage";
@@ -46,6 +46,16 @@ export async function listarFotosOS(empresaId, osId) {
   const q = query(ref, orderBy("criadoEm", "asc"));
   const snapshot = await getDocs(q);
   return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// Só a primeira foto — usado pra montar a prévia no card da lista de OS
+// sem baixar a subcoleção inteira de cada uma.
+export async function primeiraFotoOS(empresaId, osId) {
+  const ref = collection(db, "empresas", empresaId, "ordensServico", osId, "fotos");
+  const q = query(ref, orderBy("criadoEm", "asc"), limit(1));
+  const snapshot = await getDocs(q);
+  const d = snapshot.docs[0];
+  return d ? { id: d.id, ...d.data() } : null;
 }
 
 // Só é permitido (por regra) enquanto a OS ainda está em_andamento —

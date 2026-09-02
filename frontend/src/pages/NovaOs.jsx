@@ -3,24 +3,31 @@ import { useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Modal from "../components/Modal";
 import { getOrdens, avaliarOS } from "../services/os/osService";
-import { listarFotosOS } from "../services/os/osFotoService";
-import { listarNaoConformidades } from "../services/os/medicaoService";
-import { camposParaTipo } from "../config/medicoesConfig";
+import { listarFotosOS, primeiraFotoOS } from "../services/os/osFotoService";
 import { getAppointment } from "../services/agenda/getAppointment";
 import VisualizadorFoto from "../components/os/VisualizadorFoto";
 import {
   ClipboardList, User, MapPin, Wrench, Package,
   Car, Calendar, CheckCircle, ChevronRight, Loader2,
   Star, DollarSign, MessageSquare, TrendingUp, BadgeCheck, Users, Clock8,
-  AlertTriangle,
+  Image as ImageIcon,
 } from "lucide-react";
 
 const LABEL_DESEMPENHO = ["", "Abaixo do esperado", "Regular", "Bom", "Muito bom", "Excelente"];
 const COR_DESEMPENHO   = ["", "text-red-500", "text-orange-400", "text-yellow-500", "text-blue-500", "text-green-500"];
 const PRESETS_COMISSAO = [5, 8, 10, 12, 15, 20];
-const LABEL_CATEGORIA_FOTO = { antes: "Antes", durante: "Durante", depois: "Depois" };
 // OS antigas (anteriores a este módulo) não têm campo status — trata como concluída.
 const osConcluida = os => (os.status ?? "concluido") === "concluido";
+
+// Total de fotos da OS pelo contador do doc (sem consultar a subcoleção).
+// OS bem antigas guardavam as fotos direto no doc (os.fotos).
+function totalFotosOS(os) {
+  const c = os.contagemFotos;
+  if (c && typeof c === "object") {
+    return Object.values(c).reduce((s, n) => s + (Number(n) || 0), 0);
+  }
+  return os.fotos?.length || 0;
+}
 
 function formatarData(ts) {
   if (!ts) return "—";
@@ -160,10 +167,27 @@ function CardAvaliacaoTecnico({ tec, idx, valorServico, onChange }) {
 }
 
 // ── Card da lista de OS ────────────────────────────────────────────────────
-function OsCard({ os, onClick }) {
+function OsCard({ os, empresaId, onClick }) {
   const desempenhoMedio = os.avaliacoes?.length > 0
     ? Math.round(os.avaliacoes.reduce((s, a) => s + a.desempenho, 0) / os.avaliacoes.length)
     : 0;
+
+  const qtdFotos = totalFotosOS(os);
+  const [previa, setPrevia] = useState(null);
+
+  useEffect(() => {
+    if (qtdFotos === 0) { setPrevia(null); return; }
+    // OS bem antigas guardavam a foto direto no doc; as novas na subcoleção.
+    if (os.fotos?.length > 0 && !os.contagemFotos) {
+      setPrevia(os.fotos[0]);
+      return;
+    }
+    let vivo = true;
+    primeiraFotoOS(empresaId, os.id)
+      .then(f => { if (vivo) setPrevia(f?.url || null); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [empresaId, os.id, os.fotos, os.contagemFotos, qtdFotos]);
 
   return (
     <div
@@ -235,6 +259,32 @@ function OsCard({ os, onClick }) {
         )}
       </div>
 
+      {qtdFotos > 0 && (
+        <div className="flex items-center gap-2 mt-3">
+          <div className="relative w-14 h-14 flex-shrink-0">
+            {previa ? (
+              <img
+                src={previa}
+                alt="Prévia da foto do serviço"
+                className="w-full h-full object-cover rounded-xl border border-gray-200"
+              />
+            ) : (
+              <div className="w-full h-full rounded-xl border border-gray-200 bg-slate-100 flex items-center justify-center">
+                <ImageIcon size={18} className="text-gray-300" />
+              </div>
+            )}
+            {qtdFotos > 1 && (
+              <span className="absolute -bottom-1 -right-1 bg-[#7b8cd4] text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 shadow">
+                +{qtdFotos - 1}
+              </span>
+            )}
+          </div>
+          <span className="text-xs text-gray-400">
+            {qtdFotos} foto{qtdFotos > 1 ? "s" : ""} do serviço
+          </span>
+        </div>
+      )}
+
       <div className="flex justify-end mt-3">
         <ChevronRight size={16} className="text-gray-300" />
       </div>
@@ -264,7 +314,6 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
   const [carregandoFotos, setCarregandoFotos] = useState(false);
   const [fotosObservacao, setFotosObservacao] = useState([]);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
-  const [naoConformidades, setNaoConformidades] = useState([]);
 
   useEffect(() => {
     if (aberto) setEtapa("detalhe");
@@ -273,9 +322,6 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
       listarFotosOS(empresaId, os.id)
         .then(setFotos)
         .finally(() => setCarregandoFotos(false));
-      listarNaoConformidades(empresaId, os.id)
-        .then(setNaoConformidades)
-        .catch(() => setNaoConformidades([]));
     }
     if (aberto && os?.agendamentoId) {
       // Fotos livres que o gestor anexa ao agendamento (observações à parte
@@ -431,57 +477,6 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
               </InfoLinha>
             )}
 
-            {os.medicoes && Object.keys(os.medicoes).length > 0 && (() => {
-              const campos = camposParaTipo(os.tipoServico);
-              const entradas = Object.entries(os.medicoes).filter(([, v]) => v !== "" && v != null);
-              if (entradas.length === 0) return null;
-              return (
-                <div>
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">
-                    Medições técnicas
-                  </p>
-                  <div className="bg-slate-50 rounded-xl p-3 space-y-1.5">
-                    {entradas.map(([chave, valor]) => {
-                      const campo = campos.find(c => c.chave === chave);
-                      const rotulo = campo?.rotulo || chave;
-                      const unidade = campo?.unidade || "";
-                      const exibirValor = campo?.tipo === "conforme"
-                        ? (valor === "nao_conforme" ? "Não conforme" : "Conforme")
-                        : `${valor}${unidade ? ` ${unidade}` : ""}`;
-                      return (
-                        <div key={chave} className="flex justify-between text-sm">
-                          <span className="text-gray-500">{rotulo}</span>
-                          <span className={`font-medium ${valor === "nao_conforme" ? "text-red-600" : "text-gray-700"}`}>
-                            {exibirValor}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {naoConformidades.length > 0 && (
-              <div>
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">
-                  Não conformidades
-                </p>
-                <div className="space-y-2">
-                  {naoConformidades.map(nc => (
-                    <div key={nc.id} className="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-red-700">
-                        <AlertTriangle size={12} /> {nc.rotulo} — {nc.valor}{nc.unidade ? ` ${nc.unidade}` : ""}
-                        {nc.faixaEsperada && <span className="font-normal text-red-500">(esperado: {nc.faixaEsperada})</span>}
-                      </p>
-                      <p className="text-xs text-gray-600">{nc.justificativa}</p>
-                      <p className="text-[10px] text-gray-400">{nc.autorNome} · {formatarData(nc.criadoEm)}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {os.veiculo && (
               <InfoLinha Icone={Car} label="Veículo">
                 <p className="text-sm text-gray-700">{os.veiculo}</p>
@@ -497,25 +492,17 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
             )}
 
             {!carregandoFotos && fotos.length > 0 && (
-              <div className="space-y-3">
-                {["antes", "durante", "depois"].map(categoria => {
-                  const fotosCategoria = fotos.filter(f => f.categoria === categoria);
-                  if (fotosCategoria.length === 0) return null;
-                  return (
-                    <div key={categoria}>
-                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">
-                        {LABEL_CATEGORIA_FOTO[categoria]} · {fotosCategoria.length}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {fotosCategoria.map(foto => (
-                          <img key={foto.id} src={foto.url} alt={LABEL_CATEGORIA_FOTO[categoria]}
-                            onClick={() => setFotoAmpliada(foto.url)}
-                            className="w-20 h-20 object-cover rounded-xl border border-gray-200 cursor-pointer hover:opacity-80 transition-opacity" />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+              <div>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">
+                  Fotos do serviço · {fotos.length}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {fotos.map(foto => (
+                    <img key={foto.id} src={foto.url} alt="Foto do serviço"
+                      onClick={() => setFotoAmpliada(foto.url)}
+                      className="w-20 h-20 object-cover rounded-xl border border-gray-200 cursor-pointer hover:opacity-80 transition-opacity" />
+                  ))}
+                </div>
               </div>
             )}
 
@@ -767,7 +754,7 @@ export default function VerOs() {
         {!carregando && ordens.length > 0 && (
           <div className="space-y-3">
             {ordens.map(os => (
-              <OsCard key={os.id} os={os} onClick={() => setOsSelecionada(os)} />
+              <OsCard key={os.id} os={os} empresaId={empresaId} onClick={() => setOsSelecionada(os)} />
             ))}
           </div>
         )}
