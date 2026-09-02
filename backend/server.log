@@ -1,0 +1,108 @@
+
+(process:7324): GLib-GIO-WARNING **: 13:47:06.530: Unexpectedly, UWP app `Microsoft.OutlookForWindows_1.2025.1218.100_x64__8wekyb3d8bbwe' (AUMId `Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows') supports 4 extensions but has no verbs
+
+(process:7324): GLib-GIO-WARNING **: 13:47:06.717: Unexpectedly, UWP app `Microsoft.ScreenSketch_11.2602.49.0_x64__8wekyb3d8bbwe' (AUMId `Microsoft.ScreenSketch_8wekyb3d8bbwe!App') supports 29 extensions but has no verbs
+
+(process:7324): GLib-GIO-WARNING **: 13:47:06.889: Unexpectedly, UWP app `Clipchamp.Clipchamp_4.5.10920.0_x64__yxz26nhyzhsrt' (AUMId `Clipchamp.Clipchamp_yxz26nhyzhsrt!App') supports 41 extensions but has no verbs
+
+(process:7324): GLib-GIO-WARNING **: 13:47:07.376: Unexpectedly, UWP app `Evernote.Evernote_11.29.2.0_x64__q4d96b2w5wcc2' (AUMId `Evernote.Evernote_q4d96b2w5wcc2!Evernote') supports 1 extensions but has no verbs
+INFO:     Started server process [7324]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:62557 - "GET /docs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-loading/A.V.M-AR-CAMPINAS/fascamp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "POST /pmoc-pdf/iniciar/A.V.M-AR-CAMPINAS/fascamp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/status/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53097 - "GET /pmoc-pdf/download/8a655454-44cd-41a2-9fce-0bd1944654ba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-loading/A.V.M-AR-CAMPINAS/policlinica HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "POST /pmoc-pdf/iniciar/A.V.M-AR-CAMPINAS/policlinica HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/status/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /pmoc-pdf/download/2132cfdb-a262-4e80-be5e-772f520346a5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-loading/A.V.M-AR-CAMPINAS/PhotoUnicamp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "POST /pmoc-pdf/iniciar/A.V.M-AR-CAMPINAS/PhotoUnicamp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/status/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60234 - "GET /pmoc-pdf/download/7b40c46b-df77-4752-913b-b4ba77e69398 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-loading/A.V.M-AR-CAMPINAS/piracicaba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "POST /pmoc-pdf/iniciar/A.V.M-AR-CAMPINAS/piracicaba HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/status/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54837 - "GET /pmoc-pdf/download/653e62ef-9778-48e4-b8e0-81c4135eaa01 HTTP/1.1" 200 OK
