@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus, Search, FileText, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Search, FileText, ChevronRight, Trash2, SlidersHorizontal, X } from "lucide-react";
 import Header from "../components/Header";
 import {
   listarOrcamentos, excluirOrcamento,
@@ -18,6 +18,10 @@ export default function ListaOrcamentos() {
   const [loading, setLoading]       = useState(true);
   const [busca, setBusca]           = useState("");
   const [filtroStatus, setFiltroStatus] = useState("todos");
+  const [mostrarFiltros, setMostrarFiltros] = useState(false);
+  const [filtroProcesso, setFiltroProcesso] = useState("");
+  const [dataInicio, setDataInicio] = useState("");
+  const [dataFim, setDataFim]       = useState("");
 
   useEffect(() => {
     carregar();
@@ -47,15 +51,42 @@ export default function ListaOrcamentos() {
     }
   }
 
+  const filtrosAtivosCount =
+    (filtroProcesso ? 1 : 0) + (dataInicio ? 1 : 0) + (dataFim ? 1 : 0);
+
+  function limparFiltrosAvancados() {
+    setFiltroProcesso("");
+    setDataInicio("");
+    setDataFim("");
+  }
+
+  // yyyy-mm-dd da data do orçamento (emissão, ou criação se não houver), pra
+  // comparar com os inputs type="date" sem se preocupar com fuso horário.
+  function dataOrcamentoStr(o) {
+    const ts = o.dataEmissao || o.criadoEm;
+    if (!ts?.seconds) return null;
+    const d = new Date(ts.seconds * 1000);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
   const filtrados = orcamentos.filter((o) => {
     const matchBusca =
       !busca ||
       o.clienteNome?.toLowerCase().includes(busca.toLowerCase()) ||
       o.numero?.includes(busca) ||
+      o.processo?.toLowerCase().includes(busca.toLowerCase()) ||
       o.servicoNome?.toLowerCase().includes(busca.toLowerCase());
     const matchStatus =
       filtroStatus === "todos" || o.status === filtroStatus;
-    return matchBusca && matchStatus;
+    const matchProcesso =
+      !filtroProcesso ||
+      o.processo?.toLowerCase().includes(filtroProcesso.toLowerCase());
+    const dataStr = dataOrcamentoStr(o);
+    const matchData =
+      (!dataInicio || (dataStr && dataStr >= dataInicio)) &&
+      (!dataFim || (dataStr && dataStr <= dataFim));
+    return matchBusca && matchStatus && matchProcesso && matchData;
   });
 
   // Agrupa por cliente, preservando a ordem (mais recente primeiro) que já
@@ -79,18 +110,34 @@ export default function ListaOrcamentos() {
       <Header title="Orçamentos" />
 
       <main className="flex-grow p-4 max-w-2xl mx-auto w-full">
-        {/* Busca + Novo */}
+        {/* Busca + Filtros + Novo */}
         <div className="flex gap-2 mb-4">
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Buscar por cliente, nº ou serviço..."
+              placeholder="Buscar por cliente, nº, processo ou serviço..."
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               className="w-full pl-9 pr-3 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7b8cd4]"
             />
           </div>
+          <button
+            onClick={() => setMostrarFiltros((v) => !v)}
+            className={`relative flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-xl border transition-all ${
+              mostrarFiltros || filtrosAtivosCount > 0
+                ? "bg-[#1a5ea8] border-[#1a5ea8] text-white"
+                : "bg-white border-gray-200 text-gray-500"
+            }`}
+            title="Filtros avançados"
+          >
+            <SlidersHorizontal size={16} />
+            {filtrosAtivosCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                {filtrosAtivosCount}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => navigate(`/gestor/${eId}/orcamentos/novo`)}
             className="flex items-center gap-1.5 bg-[#1a5ea8] text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-[#1650920] active:scale-95 transition-all"
@@ -98,6 +145,56 @@ export default function ListaOrcamentos() {
             <Plus size={16} /> Novo
           </button>
         </div>
+
+        {/* Painel de filtros avançados: processo e período */}
+        {mostrarFiltros && (
+          <div className="bg-white border border-gray-200 rounded-xl p-3 mb-4 space-y-3">
+            <div>
+              <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 block">
+                Nº do processo
+              </label>
+              <input
+                type="text"
+                placeholder="Ex: 37120-26"
+                value={filtroProcesso}
+                onChange={(e) => setFiltroProcesso(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7b8cd4]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 block">
+                  Emitido de
+                </label>
+                <input
+                  type="date"
+                  value={dataInicio}
+                  onChange={(e) => setDataInicio(e.target.value)}
+                  className="w-full px-2 py-2 text-sm bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7b8cd4]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 block">
+                  até
+                </label>
+                <input
+                  type="date"
+                  value={dataFim}
+                  onChange={(e) => setDataFim(e.target.value)}
+                  className="w-full px-2 py-2 text-sm bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7b8cd4]"
+                />
+              </div>
+            </div>
+            {filtrosAtivosCount > 0 && (
+              <button
+                onClick={limparFiltrosAvancados}
+                className="flex items-center gap-1 text-xs text-red-500 font-semibold"
+              >
+                <X size={12} /> Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Filtro por status */}
         <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
