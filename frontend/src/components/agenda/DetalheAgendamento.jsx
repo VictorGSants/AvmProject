@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import Modal from "../Modal";
-import AssinaturaPad from "./AssinaturaPad";
 import FotoUpload from "./FotoUpload";
 import FotoCapturaOS from "../os/FotoCapturaOS";
 import VisualizadorFoto from "../os/VisualizadorFoto";
 import SeletorEquipamento from "../os/SeletorEquipamento";
-import { criarOSRascunho, finalizarOS } from "../../services/os/osService";
+import RelatorioServicoOS from "../os/RelatorioServicoOS";
+import { criarOSRascunho, buscarOS } from "../../services/os/osService";
 import { getAppointment } from "../../services/agenda/getAppointment";
+import { gerarPdfRelatorioServico } from "../../services/relatorioServicoPdf";
 import {
   MapPin, Clock, User, FileText, CheckCircle,
-  Play, Trash2, ChevronRight, Car, ArrowLeft, Pencil, Wrench,
+  Play, Trash2, ChevronRight, Car, ArrowLeft, Pencil, Wrench, FileDown,
 } from "lucide-react";
 import { VEICULOS } from "../../hooks/useRotinas";
 
@@ -59,15 +60,15 @@ function InfoLinha({ Icone, label, children }) {
 
 // Etapas do fluxo:
 // "detalhes" → "edicao" (gestor, status agendado)
-// "detalhes" → "formulario_os" → "assinatura" → fecha e cria OS (técnico)
+// "detalhes" → "finalizar" (RelatorioServicoOS, modo finalizar) → fecha a OS (técnico)
+// "detalhes" → "editarRelatorio" (RelatorioServicoOS, modo editar) → corrige
+//              relatório de uma OS já concluída (técnico revisitando)
 export default function DetalheAgendamento({ evento, tecnicos, contratos = [], aberto, onFechar, onAtualizar, onEditar, onExcluir }) {
   const { empresaId } = useParams();
   const [etapa, setEtapa] = useState("detalhes");
-  const [osForm, setOsForm] = useState({ servicoExecutado: "", materiaisUtilizados: "" });
-  const [erroOs, setErroOs] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const [nomeCliente, setNomeCliente] = useState("");
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [osParaRelatorio, setOsParaRelatorio] = useState(null);
 
   // Estado do formulário de edição
   const [editForm, setEditForm] = useState(null);
@@ -226,52 +227,59 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
     }
   }
 
-  function avancarParaFormulario() {
-    setOsForm({ servicoExecutado: "", materiaisUtilizados: "" });
-    setErroOs("");
-    setEtapa("formulario_os");
+  function avancarParaFinalizar() {
+    setEtapa("finalizar");
   }
 
-  function avancarParaAssinatura() {
-    // Obrigatoriedade da descrição temporariamente desativada (2026-08-17).
-    // if (!osForm.servicoExecutado.trim()) {
-    //   setErroOs("Descreva o serviço executado antes de continuar.");
-    //   return;
-    // }
-    setErroOs("");
-    setEtapa("assinatura");
+  // Verifica se outro técnico do mesmo agendamento já finalizou, evitando
+  // que dois concluam a mesma OS em paralelo.
+  async function verificarDuplicidadeFinal() {
+    const atual = await getAppointment(empresaId, evento.id);
+    if (atual?.status === "concluido") {
+      alert(`Este serviço já foi finalizado.\nOS gerada: ${atual.osNumero ?? ""}`);
+      return true;
+    }
+    return false;
   }
 
-  async function finalizarComAssinatura(assinaturaBase64) {
+  async function aoConcluirFinalizacao(payload) {
+    // Não fecha aqui — RelatorioServicoOS mostra a telinha de sucesso
+    // (baixar PDF / editar / sair) e só fecha quando o técnico confirmar.
+    await onAtualizar(evento.id, {
+      status:                "concluido",
+      assinatura:            payload.assinatura,
+      assinaturaClienteNome: payload.assinaturaClienteNome,
+    });
+  }
+
+  async function aoConcluirEdicaoRelatorio(payload) {
+    // Assinatura/nome também vivem duplicados no agendamento (exibição em
+    // modo leitura na etapa "detalhes") — mantém os dois em sincronia.
+    await onAtualizar(evento.id, {
+      assinatura:            payload.assinatura,
+      assinaturaClienteNome: payload.assinaturaClienteNome,
+    });
+    fecharRelatorio();
+  }
+
+  async function abrirEdicaoRelatorio() {
     setSalvando(true);
     try {
-      // Busca o estado atual no Firestore para evitar OS duplicada
-      // caso outro técnico do mesmo agendamento já tenha finalizado
-      const atual = await getAppointment(empresaId, evento.id);
-      if (atual?.status === "concluido") {
-        alert(`Este serviço já foi finalizado.\nOS gerada: ${atual.osNumero ?? ""}`);
-        handleFechar();
-        return;
-      }
+      const os = await buscarOS(empresaId, evento.osId);
+      setOsParaRelatorio(os || {});
+      setEtapa("editarRelatorio");
+    } finally {
+      setSalvando(false);
+    }
+  }
 
-      // Fecha a Ordem de Serviço aberta em "Iniciar Serviço"
-      await finalizarOS(empresaId, evento.osId, {
-        servicoExecutado:      osForm.servicoExecutado,
-        materiaisUtilizados:   osForm.materiaisUtilizados,
-        assinatura:            assinaturaBase64,
-        assinaturaClienteNome: nomeCliente.trim(),
-      });
-
-      // Atualiza o agendamento com status concluído
-      await onAtualizar(evento.id, {
-        status:                "concluido",
-        assinatura:            assinaturaBase64,
-        assinaturaClienteNome: nomeCliente.trim(),
-      });
-
-      handleFechar();
+  async function gerarPdfRelatorio() {
+    setSalvando(true);
+    try {
+      const os = await buscarOS(empresaId, evento.osId);
+      await gerarPdfRelatorioServico(os || {});
     } catch (e) {
-      alert("Erro ao finalizar serviço: " + e.message);
+      alert("Não foi possível gerar o PDF: " + e.message);
     } finally {
       setSalvando(false);
     }
@@ -292,21 +300,39 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
 
   function handleFechar() {
     setEtapa("detalhes");
-    setOsForm({ servicoExecutado: "", materiaisUtilizados: "" });
-    setErroOs("");
     setEditForm(null);
     setErrosEdit({});
-    setNomeCliente("");
+    setOsParaRelatorio(null);
     onFechar();
+  }
+
+  const exibirRelatorio = etapa === "finalizar" || etapa === "editarRelatorio";
+
+  // Dados de identificação do atendimento (a OS ainda não tem relatório
+  // nenhum ao chegar aqui) — servem pro cabeçalho do PDF gerado na telinha
+  // de sucesso, sem precisar buscar a OS de novo.
+  const dadosIdentificacaoFinalizar = {
+    numero:               evento.osNumero || "",
+    clienteNome:          evento.clienteNome || "",
+    endereco:             evento.endereco || "",
+    tipoServico:          evento.tipo || "",
+    equipamentoNome:      evento.equipamentoNome || "",
+    dataServico:          evento.inicio,
+    descricaoAgendamento: evento.descricao || "",
+    tecnicosNomes:        (evento.tecnicos || []).map(id => tecnicos.find(t => t.id === id)?.nome).filter(Boolean),
+  };
+
+  function fecharRelatorio() {
+    setEtapa("detalhes");
+    setOsParaRelatorio(null);
   }
 
   // ─── Render ───────────────────────────────────────────────────────────
   return (
-    <Modal aberto={aberto} onClose={handleFechar} titulo={
+    <>
+    <Modal aberto={aberto && !exibirRelatorio} onClose={handleFechar} titulo={
       etapa === "edicao"        ? "Editar Agendamento"
       : etapa === "equipamento" ? "Selecionar Equipamento"
-      : etapa === "formulario_os" ? "Relatório do Serviço"
-      : etapa === "assinatura"  ? "Coleta de Assinatura"
       : evento.tipo
     }>
       <div className="max-h-[75vh] overflow-y-auto pr-1 space-y-4">
@@ -467,7 +493,7 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
                   </button>
                 )}
                 {evento.status === "em_andamento" && (
-                  <button onClick={avancarParaFormulario}
+                  <button onClick={avancarParaFinalizar}
                     className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold text-white bg-green-600 rounded-xl hover:bg-green-700 transition-colors">
                     <CheckCircle size={16} />
                     Finalizar Serviço
@@ -482,6 +508,24 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
                 <CheckCircle size={16} />
                 <span className="text-sm font-medium">Serviço concluído · {evento.osNumero ?? ""}</span>
               </div>
+            )}
+
+            {/* PDF do relatório, pra entregar ao cliente do agendamento */}
+            {evento.status === "concluido" && evento.osId && (
+              <button onClick={gerarPdfRelatorio} disabled={salvando}
+                className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-[#14213D] rounded-xl hover:bg-[#1c2c52] disabled:opacity-50 transition-colors">
+                <FileDown size={14} />
+                {salvando ? "Gerando PDF..." : "Gerar PDF do relatório"}
+              </button>
+            )}
+
+            {/* Relatório é editável a qualquer momento, mesmo já concluído */}
+            {eTecnico && evento.status === "concluido" && evento.osId && (
+              <button onClick={abrirEdicaoRelatorio} disabled={salvando}
+                className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-[#7b8cd4] border border-[#7b8cd4] rounded-xl hover:bg-[#f0f2ff] disabled:opacity-50 transition-colors">
+                <Pencil size={14} />
+                {salvando ? "Abrindo..." : "Editar relatório"}
+              </button>
             )}
           </>
         )}
@@ -660,109 +704,23 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
           </div>
         )}
 
-        {/* ── ETAPA: FORMULÁRIO DA OS ─────────────────────── */}
-        {etapa === "formulario_os" && (
-          <div className="space-y-4">
-            {erroOs && (
-              <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded-lg">
-                {erroOs}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Serviço executado <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                value={osForm.servicoExecutado}
-                onChange={e => setOsForm(prev => ({ ...prev, servicoExecutado: e.target.value }))}
-                rows={4}
-                placeholder="Descreva o que foi feito: limpeza, carga de gás, substituição de peças..."
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#7b8cd4] resize-none"
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Materiais utilizados
-              </label>
-              <textarea
-                value={osForm.materiaisUtilizados}
-                onChange={e => setOsForm(prev => ({ ...prev, materiaisUtilizados: e.target.value }))}
-                rows={3}
-                placeholder="Ex: 500g gás R-410A, 1 filtro secador, 2m fita isolante..."
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#7b8cd4] resize-none"
-              />
-            </div>
-
-            {/* Fotos da OS ficam disponíveis na etapa de detalhes */}
-
-            <div className="flex gap-3 pt-1">
-              <button onClick={() => setEtapa("detalhes")}
-                className="flex items-center gap-1 px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                <ArrowLeft size={14} /> Voltar
-              </button>
-              <button onClick={avancarParaAssinatura}
-                className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-semibold text-white bg-[#7b8cd4] rounded-lg hover:bg-[#6677be] transition-colors">
-                Prosseguir para Assinatura <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ── ETAPA: ASSINATURA ───────────────────────────── */}
-        {etapa === "assinatura" && (
-          <div className="space-y-3">
-            <div className="bg-slate-50 rounded-xl p-3 text-sm text-gray-600 space-y-1">
-              <p><span className="font-semibold">Cliente:</span> {evento.clienteNome || "—"}</p>
-              <p><span className="font-semibold">Serviço:</span> {evento.tipo}</p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Nome de quem está assinando <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={nomeCliente}
-                onChange={e => setNomeCliente(e.target.value)}
-                placeholder="Nome completo do cliente/responsável"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#7b8cd4]"
-                autoFocus
-              />
-            </div>
-
-            {nomeCliente.trim() ? (
-              <AssinaturaPad
-                onConfirmar={finalizarComAssinatura}
-                onCancelar={() => setEtapa("formulario_os")}
-              />
-            ) : (
-              <div className="text-center py-4 space-y-3">
-                <p className="text-xs text-gray-400">
-                  Informe o nome do cliente para habilitar a assinatura.
-                </p>
-                <button
-                  onClick={() => setEtapa("formulario_os")}
-                  className="flex items-center gap-1 mx-auto px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <ArrowLeft size={14} /> Voltar
-                </button>
-              </div>
-            )}
-
-            {salvando && (
-              <p className="text-center text-sm text-gray-500 animate-pulse">
-                Gerando OS e salvando...
-              </p>
-            )}
-          </div>
-        )}
-
       </div>
 
       <VisualizadorFoto url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </Modal>
+
+    <RelatorioServicoOS
+      aberto={aberto && exibirRelatorio}
+      modo={etapa === "finalizar" ? "finalizar" : "editar"}
+      empresaId={empresaId}
+      osId={evento.osId}
+      autorId={localStorage.getItem("usuarioId") || ""}
+      autorNome={localStorage.getItem("uid") || ""}
+      dadosIniciais={etapa === "editarRelatorio" ? (osParaRelatorio || {}) : dadosIdentificacaoFinalizar}
+      onFechar={fecharRelatorio}
+      onVerificarDuplicidade={etapa === "finalizar" ? verificarDuplicidadeFinal : undefined}
+      onConcluir={etapa === "finalizar" ? aoConcluirFinalizacao : aoConcluirEdicaoRelatorio}
+    />
+    </>
   );
 }

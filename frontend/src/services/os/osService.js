@@ -38,15 +38,49 @@ export async function buscarOS(empresaId, osId) {
 }
 
 // Fecha a OS aberta por criarOSRascunho, gravando o relatório do serviço.
+// materiaisUtilizados é uma lista [{descricao, qtd}] a partir daqui — OS
+// antigas guardavam texto livre nesse campo, então quem lê precisa aceitar
+// os dois formatos (ver renderMateriais em NovaOs.jsx).
 export async function finalizarOS(empresaId, osId, dados) {
   const ref = doc(db, "empresas", empresaId, "ordensServico", osId);
   await updateDoc(ref, {
     status:                 "concluido",
     servicoExecutado:       dados.servicoExecutado,
-    materiaisUtilizados:    dados.materiaisUtilizados || "",
+    materiaisUtilizados:    dados.materiaisUtilizados || [],
+    medicoes:               dados.medicoes || {},
+    pendencias:             dados.pendencias || "",
     assinatura:             dados.assinatura || null,
     assinaturaClienteNome:  dados.assinaturaClienteNome || "",
     concluidoEm:            serverTimestamp(),
+  });
+}
+
+// Atualiza o relatório de uma OS já concluída, sem alterar status/data de
+// conclusão — usado quando técnico ou gestor precisa corrigir ou completar
+// algo depois da finalização (relatório é editável a qualquer momento).
+export async function atualizarRelatorioOS(empresaId, osId, dados) {
+  const ref = doc(db, "empresas", empresaId, "ordensServico", osId);
+  await updateDoc(ref, {
+    servicoExecutado:       dados.servicoExecutado,
+    materiaisUtilizados:    dados.materiaisUtilizados || [],
+    medicoes:               dados.medicoes || {},
+    pendencias:             dados.pendencias || "",
+    assinatura:             dados.assinatura || null,
+    assinaturaClienteNome:  dados.assinaturaClienteNome || "",
+    relatorioAtualizadoEm:  serverTimestamp(),
+  });
+}
+
+// Grava a assinatura na OS isoladamente, sem mudar o status — usado para
+// persistir a assinatura assim que ela é confirmada, antes do restante do
+// fluxo de finalização (que pode falhar por rede e não deve arriscar a
+// assinatura já coletada do cliente).
+export async function salvarAssinaturaOS(empresaId, osId, dados) {
+  const ref = doc(db, "empresas", empresaId, "ordensServico", osId);
+  await updateDoc(ref, {
+    assinatura:            dados.assinatura || null,
+    assinaturaClienteNome: dados.assinaturaClienteNome || "",
+    assinaturaSalvaEm:     serverTimestamp(),
   });
 }
 

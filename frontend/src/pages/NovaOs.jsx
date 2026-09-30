@@ -6,12 +6,22 @@ import { getOrdens, avaliarOS } from "../services/os/osService";
 import { listarFotosOS, primeiraFotoOS } from "../services/os/osFotoService";
 import { getAppointment } from "../services/agenda/getAppointment";
 import VisualizadorFoto from "../components/os/VisualizadorFoto";
+import RelatorioServicoOS from "../components/os/RelatorioServicoOS";
+import { gerarPdfRelatorioServico } from "../services/relatorioServicoPdf";
 import {
   ClipboardList, User, MapPin, Wrench, Package,
   Car, Calendar, CheckCircle, ChevronRight, Loader2,
   Star, DollarSign, MessageSquare, TrendingUp, BadgeCheck, Users, Clock8,
-  Image as ImageIcon,
+  Image as ImageIcon, Gauge, AlertTriangle, Pencil, FileDown,
 } from "lucide-react";
+
+// OS antigas guardavam materiais como texto livre; as novas, como lista
+// [{descricao, qtd}] — normaliza pra exibir os dois formatos igual.
+function materiaisLista(valor) {
+  if (Array.isArray(valor)) return valor.filter(m => (m?.descricao || "").trim());
+  if (typeof valor === "string" && valor.trim()) return [{ descricao: valor, qtd: null }];
+  return [];
+}
 
 const LABEL_DESEMPENHO = ["", "Abaixo do esperado", "Regular", "Bom", "Muito bom", "Excelente"];
 const COR_DESEMPENHO   = ["", "text-red-500", "text-orange-400", "text-yellow-500", "text-blue-500", "text-green-500"];
@@ -306,7 +316,7 @@ function InfoLinha({ Icone, label, children }) {
 }
 
 // ── Modal detalhe + avaliação ──────────────────────────────────────────────
-function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar }) {
+function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar, onRelatorioAtualizado }) {
   const [etapa, setEtapa] = useState("detalhe");
   const [salvando, setSalvando] = useState(false);
   const [avForm, setAvForm] = useState({ valorServico: "", tecnicosAv: [] });
@@ -314,6 +324,19 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
   const [carregandoFotos, setCarregandoFotos] = useState(false);
   const [fotosObservacao, setFotosObservacao] = useState([]);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [editandoRelatorio, setEditandoRelatorio] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+
+  async function gerarPdf() {
+    setGerandoPdf(true);
+    try {
+      await gerarPdfRelatorioServico(os);
+    } catch (e) {
+      alert("Não foi possível gerar o PDF: " + e.message);
+    } finally {
+      setGerandoPdf(false);
+    }
+  }
 
   useEffect(() => {
     if (aberto) setEtapa("detalhe");
@@ -399,8 +422,9 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
   }
 
   return (
+    <>
     <Modal
-      aberto={aberto}
+      aberto={aberto && !editandoRelatorio}
       onClose={onFechar}
       titulo={etapa === "avaliar" ? `Avaliar · ${os.numero}` : os.numero}
     >
@@ -471,9 +495,31 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
               <p className="text-sm text-gray-700 whitespace-pre-wrap">{os.servicoExecutado || "—"}</p>
             </InfoLinha>
 
-            {os.materiaisUtilizados && (
+            {materiaisLista(os.materiaisUtilizados).length > 0 && (
               <InfoLinha Icone={Package} label="Materiais utilizados">
-                <p className="text-sm text-gray-700 whitespace-pre-wrap">{os.materiaisUtilizados}</p>
+                <ul className="text-sm text-gray-700 space-y-0.5">
+                  {materiaisLista(os.materiaisUtilizados).map((m, i) => (
+                    <li key={i}>{m.qtd ? `${m.qtd}x ` : ""}{m.descricao}</li>
+                  ))}
+                </ul>
+              </InfoLinha>
+            )}
+
+            {os.medicoes && (os.medicoes.temperatura || os.medicoes.pressaoGas || os.medicoes.amperagem) && (
+              <InfoLinha Icone={Gauge} label="Medições técnicas">
+                <p className="text-sm text-gray-700">
+                  {[
+                    os.medicoes.temperatura && `Temperatura: ${os.medicoes.temperatura}`,
+                    os.medicoes.pressaoGas  && `Pressão do gás: ${os.medicoes.pressaoGas}`,
+                    os.medicoes.amperagem   && `Amperagem: ${os.medicoes.amperagem}`,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              </InfoLinha>
+            )}
+
+            {os.pendencias && (
+              <InfoLinha Icone={AlertTriangle} label="Recomendações">
+                <p className="text-sm text-gray-700 whitespace-pre-wrap">{os.pendencias}</p>
               </InfoLinha>
             )}
 
@@ -607,6 +653,27 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
                 Avaliar esta OS
               </button>
             )}
+
+            {osConcluida(os) && (
+              <button
+                onClick={gerarPdf}
+                disabled={gerandoPdf}
+                className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-[#14213D] rounded-xl hover:bg-[#1c2c52] disabled:opacity-50 transition-colors"
+              >
+                <FileDown size={14} />
+                {gerandoPdf ? "Gerando PDF..." : "Gerar PDF do relatório"}
+              </button>
+            )}
+
+            {eGestor && osConcluida(os) && (
+              <button
+                onClick={() => setEditandoRelatorio(true)}
+                className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-[#7b8cd4] border border-[#7b8cd4] rounded-xl hover:bg-[#f0f2ff] transition-colors"
+              >
+                <Pencil size={14} />
+                Editar relatório
+              </button>
+            )}
           </>
         )}
 
@@ -699,6 +766,22 @@ function OsDetalheModal({ os, aberto, onFechar, empresaId, eGestor, onAvaliar })
 
       <VisualizadorFoto url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </Modal>
+
+    <RelatorioServicoOS
+      aberto={editandoRelatorio}
+      modo="editar"
+      empresaId={empresaId}
+      osId={os.id}
+      autorId={localStorage.getItem("usuarioId") || ""}
+      autorNome={localStorage.getItem("uid") || ""}
+      dadosIniciais={os}
+      onFechar={() => setEditandoRelatorio(false)}
+      onConcluir={async (payload) => {
+        onRelatorioAtualizado(os.id, payload);
+        setEditandoRelatorio(false);
+      }}
+    />
+    </>
   );
 }
 
@@ -721,6 +804,12 @@ export default function VerOs() {
 
   function handleAvaliar(osId, payload) {
     const atualizar = os => os.id === osId ? { ...os, avaliada: true, ...payload } : os;
+    setOrdens(prev => prev.map(atualizar));
+    setOsSelecionada(prev => prev?.id === osId ? atualizar(prev) : prev);
+  }
+
+  function handleRelatorioAtualizado(osId, payload) {
+    const atualizar = os => os.id === osId ? { ...os, ...payload } : os;
     setOrdens(prev => prev.map(atualizar));
     setOsSelecionada(prev => prev?.id === osId ? atualizar(prev) : prev);
   }
@@ -767,6 +856,7 @@ export default function VerOs() {
         empresaId={empresaId}
         eGestor={eGestor}
         onAvaliar={handleAvaliar}
+        onRelatorioAtualizado={handleRelatorioAtualizado}
       />
     </div>
   );

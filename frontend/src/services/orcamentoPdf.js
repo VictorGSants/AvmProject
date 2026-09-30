@@ -251,7 +251,7 @@ export async function gerarPdfOrcamento(orcamento) {
         "un.",
         String(item.qtd ?? 1),
         fmt(item.vlUnit),
-        equipApenasRef ? "—" : fmt((item.vlUnit ?? 0) * (item.qtd ?? 1)),
+        fmt((item.vlUnit ?? 0) * (item.qtd ?? 1)),
       ]),
       styles: { fontSize: 7.5, cellPadding: 2.2, textColor: DARK },
       headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold", fontSize: 8 },
@@ -267,25 +267,25 @@ export async function gerarPdfOrcamento(orcamento) {
     });
     curY = doc.lastAutoTable.finalY + 3;
 
+    curY = garantirEspaco(doc, curY, 18);
+    const totalEquipamento = calculo.totalEquipamentos
+      ?? itensEquip.reduce((s, i) => s + (i.vlUnit ?? 0) * (i.qtd ?? 1), 0);
+    doc.setFillColor(...(equipApenasRef ? ORANGE : NAVY));
+    doc.rect(14, curY, 182, 8, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(255, 255, 255);
+    doc.text("TOTAL EQUIPAMENTO", 18, curY + 5.3);
+    doc.setFontSize(9.5);
+    doc.text(fmt(totalEquipamento), 192, curY + 5.4, { align: "right" });
+    curY += 8 + 3;
+
     if (equipApenasRef) {
       doc.setFont("helvetica", "italic");
       doc.setFontSize(7);
       doc.setTextColor(...ORANGE);
-      doc.text("* Opções apresentadas para escolha do contratante — não somadas ao total geral.", 14, curY + 3);
+      doc.text("* Opções apresentadas para escolha do contratante — valor acima não somado ao total geral.", 14, curY + 3);
       curY += 6;
-    } else {
-      curY = garantirEspaco(doc, curY, 18);
-      const totalEquipamento = calculo.totalEquipamentos
-        ?? itensEquip.reduce((s, i) => s + (i.vlUnit ?? 0) * (i.qtd ?? 1), 0);
-      doc.setFillColor(...NAVY);
-      doc.rect(14, curY, 182, 8, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(255, 255, 255);
-      doc.text("TOTAL EQUIPAMENTO", 18, curY + 5.3);
-      doc.setFontSize(9.5);
-      doc.text(fmt(totalEquipamento), 192, curY + 5.4, { align: "right" });
-      curY += 8 + 3;
     }
 
     if (fornecedorNome) {
