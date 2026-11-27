@@ -4,17 +4,30 @@ import {
   listarEquipamentosPMOC,
   registrarPMOC,
   registrarLotePMOC,
+  cicloAtualInicio,
+  cicloParaDate,
+  formatarPeriodoCiclo,
+  iniciarNovoCicloPMOC,
+  listarCiclosAnteriores,
 } from "../services/pmocServices";
 import { getContrato } from "../services/contracts/contractsService";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import Modal from "../components/Modal";
-import AssinaturaPad from "../components/agenda/AssinaturaPad";
-import { CalendarDays, CheckCircle2, FileDown, Loader2, Search } from "lucide-react";
+import { CalendarDays, CheckCircle2, FileDown, Loader2, RefreshCw, Search } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-function statusEquipamento(eq) {
+function paraDate(ts) {
+  if (!ts) return null;
+  return ts.toDate ? ts.toDate() : new Date(ts);
+}
+
+// Manutenção anterior ao início do ciclo atual não conta: o equipamento
+// volta a ficar pendente no novo ciclo (o registro antigo continua no histórico).
+function statusEquipamento(eq, inicioCiclo) {
+  const ultima = paraDate(eq.ultimaManutencao);
+  if (inicioCiclo && (!ultima || ultima < inicioCiclo)) return "pendente";
   if (!eq.proximaManutencao) return "pendente";
   const hoje = new Date();
   const prox = eq.proximaManutencao.toDate
@@ -43,23 +56,35 @@ export default function PmocGestor() {
 
   // individual registration
   const [equipamentoSelecionado, setEquipamentoSelecionado] = useState(null);
-  const [etapa, setEtapa] = useState("formulario");
   const [descricao, setDescricao] = useState("");
   const [observacao, setObservacao] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   // batch registration
   const [modalLote, setModalLote] = useState(false);
-  const [dataLote, setDataLote] = useState("2026-04-14");
+  const [dataLote, setDataLote] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [descricaoLote, setDescricaoLote] = useState("Manutenção preventiva mensal - PMOC");
   const [progresso, setProgresso] = useState(null); // null | { atual, total }
   const [loteConcluido, setLoteConcluido] = useState(false);
 
+  // novo ciclo (renovação do contrato)
+  const [modalCiclo, setModalCiclo] = useState(false);
+  const [novoCiclo, setNovoCiclo] = useState(() => new Date().toLocaleDateString("en-CA").slice(0, 7));
+  const [salvandoCiclo, setSalvandoCiclo] = useState(false);
+
+  const cicloAtual = cicloAtualInicio(contrato);
+  const inicioCiclo = cicloAtual ? cicloParaDate(cicloAtual) : null;
+  const ciclosAnteriores = listarCiclosAnteriores(contrato);
+
   useEffect(() => {
     if (!contratoId || !empresaId) return;
     carregar();
-    getContrato(empresaId, contratoId).then(c => setContrato(c)).catch(() => {});
+    carregarContrato();
   }, [contratoId, empresaId]);
+
+  function carregarContrato() {
+    return getContrato(empresaId, contratoId).then(c => setContrato(c)).catch(() => {});
+  }
 
   async function carregar() {
     try {
@@ -76,30 +101,24 @@ export default function PmocGestor() {
 
   function abrirModal(eq) {
     setEquipamentoSelecionado(eq);
-    setEtapa("formulario");
     setDescricao("");
     setObservacao("");
   }
 
   function fecharModal() {
     setEquipamentoSelecionado(null);
-    setEtapa("formulario");
     setDescricao("");
     setObservacao("");
   }
 
-  function prosseguirParaAssinatura() {
+  async function salvarPMOC() {
     if (!descricao.trim()) {
       toast.error("Descreva a manutenção realizada.");
       return;
     }
-    setEtapa("assinatura");
-  }
-
-  async function finalizarComAssinatura(assinaturaBase64) {
     setSalvando(true);
     try {
-      await registrarPMOC(empresaId, contratoId, equipamentoSelecionado, descricao, observacao, assinaturaBase64);
+      await registrarPMOC(empresaId, contratoId, equipamentoSelecionado, descricao, observacao);
       toast.success("PMOC registrada com sucesso!");
       fecharModal();
       carregar();
@@ -150,8 +169,28 @@ export default function PmocGestor() {
     }
   }
 
-  function baixarPdf() {
-    window.open(`${API_URL}/pmoc-loading/${empresaId}/${contratoId}`, "_blank");
+  // Sem argumento → ciclo atual; com "YYYY-MM" → PDF de um ciclo anterior.
+  function baixarPdf(ciclo) {
+    const qs = typeof ciclo === "string" ? `?ciclo=${ciclo}` : "";
+    window.open(`${API_URL}/pmoc-loading/${empresaId}/${contratoId}${qs}`, "_blank");
+  }
+
+  async function confirmarNovoCiclo() {
+    if (!contrato) return;
+    if (!/^\d{4}-\d{2}$/.test(novoCiclo)) { toast.error("Informe o mês de início."); return; }
+    if (novoCiclo === cicloAtual) { toast.error("Esse já é o ciclo atual."); return; }
+    setSalvandoCiclo(true);
+    try {
+      await iniciarNovoCicloPMOC(empresaId, contrato, novoCiclo);
+      toast.success("Novo ciclo do PMOC iniciado!");
+      setModalCiclo(false);
+      await carregarContrato();
+    } catch (e) {
+      console.error(e);
+      toast.error("Erro ao iniciar novo ciclo.");
+    } finally {
+      setSalvandoCiclo(false);
+    }
   }
 
   const equipamentosFiltrados = equipamentos.filter(eq =>
@@ -174,9 +213,16 @@ export default function PmocGestor() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <h1 className="text-3xl font-bold">Controle de PMOC</h1>
         {isGestor && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
-              onClick={baixarPdf}
+              onClick={() => setModalCiclo(true)}
+              className="flex items-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"
+            >
+              <RefreshCw size={16} />
+              Novo ciclo
+            </button>
+            <button
+              onClick={() => baixarPdf()}
               className="flex items-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"
             >
               <FileDown size={16} />
@@ -192,6 +238,22 @@ export default function PmocGestor() {
           </div>
         )}
       </div>
+
+      {cicloAtual && (
+        <div className="mb-6 bg-[#f0f2ff] border border-[#d0d5f5] rounded-xl px-4 py-3 text-sm text-[#4a5799] flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span><strong>Ciclo atual do PMOC:</strong> {formatarPeriodoCiclo(cicloAtual)}</span>
+          {isGestor && ciclosAnteriores.length > 0 && (
+            <span className="flex flex-wrap items-center gap-2">
+              PDF de ciclos anteriores:
+              {ciclosAnteriores.map(c => (
+                <button key={c} onClick={() => baixarPdf(c)} className="underline hover:text-[#2e3a75]">
+                  {formatarPeriodoCiclo(c)}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Busca */}
       <div className="relative mb-6">
@@ -224,10 +286,10 @@ export default function PmocGestor() {
 
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {blocos[bloco].sort((a, b) => a.codigo.localeCompare(b.codigo)).map(eq => {
-              const status = statusEquipamento(eq);
+              const status = statusEquipamento(eq, inicioCiclo);
               const corBorda = status === "atrasado" ? "border-l-red-500" : status === "vence" ? "border-l-amber-400" : status === "pendente" ? "border-l-gray-400" : "border-l-green-500";
               const corBadge = status === "atrasado" ? "bg-red-100 text-red-800 border-red-200" : status === "vence" ? "bg-amber-100 text-amber-800 border-amber-200" : status === "pendente" ? "bg-gray-100 text-gray-600 border-gray-200" : "bg-green-100 text-green-800 border-green-200";
-              const textoStatus = status === "atrasado" ? "🚨 Atrasado" : status === "vence" ? "⚠️ Fazer este mês" : status === "pendente" ? "📋 Nunca feito" : "✅ Em dia";
+              const textoStatus = status === "atrasado" ? "🚨 Atrasado" : status === "vence" ? "⚠️ Fazer este mês" : status === "pendente" ? "📋 Pendente no ciclo" : "✅ Em dia";
 
               return (
                 <div
@@ -242,7 +304,10 @@ export default function PmocGestor() {
                     </div>
                     <p className="text-sm text-gray-500 mb-1">📍 {eq.local || "Local não informado"}</p>
                     {eq.ultimaManutencao && (
-                      <p className="text-xs text-gray-400">Última: {formatarData(eq.ultimaManutencao)}</p>
+                      <p className="text-xs text-gray-400">
+                        Última: {formatarData(eq.ultimaManutencao)}
+                        {eq.ultimaManutencaoPor && ` · por ${eq.ultimaManutencaoPor}`}
+                      </p>
                     )}
                   </div>
                   <div className="mt-auto pt-3 border-t border-gray-100 flex justify-between items-center">
@@ -260,11 +325,9 @@ export default function PmocGestor() {
       <Modal
         aberto={!!equipamentoSelecionado}
         onClose={fecharModal}
-        titulo={etapa === "assinatura" ? "Assinatura do Técnico" : "Registrar PMOC"}
+        titulo="Registrar PMOC"
       >
         <div className="max-h-[75vh] overflow-y-auto pr-1">
-
-          {etapa === "formulario" && (
             <div className="space-y-4">
               <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
                 <div className="flex justify-between items-start mb-3">
@@ -315,31 +378,57 @@ export default function PmocGestor() {
                   className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors text-sm">
                   Cancelar
                 </button>
-                <button onClick={prosseguirParaAssinatura}
-                  className="flex-1 py-3 px-4 bg-[#7b8cd4] text-white rounded-lg font-bold hover:bg-[#6677be] transition-colors text-sm">
-                  Prosseguir para Assinatura →
+                <button onClick={salvarPMOC} disabled={salvando}
+                  className="flex-1 py-3 px-4 bg-[#7b8cd4] text-white rounded-lg font-bold hover:bg-[#6677be] transition-colors text-sm disabled:opacity-50">
+                  {salvando ? "Salvando..." : "Registrar PMOC"}
                 </button>
               </div>
             </div>
+        </div>
+      </Modal>
+
+      {/* ── Modal: novo ciclo ───────────────────────────────────────────── */}
+      <Modal
+        aberto={modalCiclo}
+        onClose={() => !salvandoCiclo && setModalCiclo(false)}
+        titulo="Iniciar novo ciclo do PMOC"
+      >
+        <div className="space-y-5">
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800 space-y-1">
+            <p>O ciclo <strong>renova sozinho a cada 12 meses</strong>. Use esta opção só se o contrato recomeçar em outro mês (ex.: renovação atrasada ou adiantada).</p>
+            <p>O PDF mostra só as manutenções dos 12 meses do ciclo.</p>
+            <p><strong>Nada é apagado:</strong> as manutenções antigas continuam no histórico do app e o PDF do ciclo anterior continua disponível.</p>
+          </div>
+
+          {cicloAtual && (
+            <p className="text-sm text-gray-600">Ciclo atual: <strong>{formatarPeriodoCiclo(cicloAtual)}</strong></p>
           )}
 
-          {etapa === "assinatura" && (
-            <div className="space-y-3">
-              <div className="bg-slate-50 rounded-xl p-3 text-sm text-gray-600 space-y-1">
-                <p><span className="font-semibold">Equipamento:</span> {equipamentoSelecionado?.nome}</p>
-                <p><span className="font-semibold">Local:</span> {equipamentoSelecionado?.local}</p>
-              </div>
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-1">
+              Mês de início do novo ciclo <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="month"
+              value={novoCiclo}
+              onChange={e => setNovoCiclo(e.target.value)}
+              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#7b8cd4] outline-none text-sm"
+            />
+            {/^\d{4}-\d{2}$/.test(novoCiclo) && (
+              <p className="text-xs text-gray-500 mt-1">Período: {formatarPeriodoCiclo(novoCiclo)}</p>
+            )}
+          </div>
 
-              <AssinaturaPad
-                onConfirmar={finalizarComAssinatura}
-                onCancelar={() => setEtapa("formulario")}
-              />
-
-              {salvando && (
-                <p className="text-center text-sm text-gray-500 animate-pulse">Salvando PMOC...</p>
-              )}
-            </div>
-          )}
+          <div className="flex gap-3 pt-2 border-t border-gray-100">
+            <button onClick={() => setModalCiclo(false)} disabled={salvandoCiclo}
+              className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors text-sm disabled:opacity-50">
+              Cancelar
+            </button>
+            <button onClick={confirmarNovoCiclo} disabled={salvandoCiclo || !contrato}
+              className="flex-1 py-3 px-4 bg-[#7b8cd4] text-white rounded-lg font-bold hover:bg-[#6677be] transition-colors text-sm disabled:opacity-50">
+              {salvandoCiclo ? "Salvando..." : "Iniciar novo ciclo"}
+            </button>
+          </div>
         </div>
       </Modal>
 
@@ -426,7 +515,7 @@ export default function PmocGestor() {
                   className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors text-sm">
                   Fechar
                 </button>
-                <button onClick={baixarPdf}
+                <button onClick={() => baixarPdf()}
                   className="flex-1 py-3 px-4 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors text-sm">
                   Baixar PDF do PMOC
                 </button>

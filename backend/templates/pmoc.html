@@ -32,6 +32,7 @@
 
     <div class="page-break">
         <h3>LISTAGEM DE EQUIPAMENTOS</h3>
+        {% if contrato_data.periodo_ciclo %}<p><strong>Período do PMOC:</strong> {{ contrato_data.periodo_ciclo }}</p>{% endif %}
         <table>
             <thead>
                 <tr>
@@ -97,14 +98,16 @@
             <tr>
                 <th width="20%">Data</th>
                 <th>Descrição do Serviço Realizado</th>
+                <th width="22%">Técnico</th>
             </tr>
             {% for log in eq.manutencoes %}
             <tr>
                 <td class="text-center">{{ log.data_formatada }}</td>
                 <td>{{ log.descricao }} ({{ log.tipo }})</td>
+                <td>{{ log.tecnico or "—" }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="2" class="text-center">Nenhuma manutenção registrada no período.</td></tr>
+            <tr><td colspan="3" class="text-center">Nenhuma manutenção registrada no período.</td></tr>
             {% endfor %}
         </table>
         

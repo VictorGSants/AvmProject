@@ -4,6 +4,7 @@ import json
 import uuid
 import threading
 from datetime import datetime
+from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -308,7 +309,49 @@ try:
 except:
     pass
 
-def processar_dados_pmoc(empresa_id, contrato_id):
+def _parse_ciclo(valor):
+    """'YYYY-MM' -> (ano, mes) ou None."""
+    try:
+        ano, mes = str(valor).split("-")[:2]
+        ano, mes = int(ano), int(mes)
+        if 1 <= mes <= 12:
+            return ano, mes
+    except Exception:
+        pass
+    return None
+
+
+def resolver_inicio_ciclo(contrato_data, ciclo_inicio=None, hoje=None):
+    """Define (ano, mes) de início do ciclo de 12 meses do PMOC.
+
+    Prioridade: parâmetro explícito (PDF de ciclo antigo) > campo
+    `pmocCicloInicio` do contrato (ciclo atual) > campos legados
+    `mes_inicio`/`ano`.
+
+    Sem parâmetro explícito, o ciclo renova sozinho: a cada 12 meses
+    completos desde o início, avança um ano (contrato renovado).
+    Mesma regra do frontend (cicloAtualInicio em pmocServices.js).
+    """
+    explicito = _parse_ciclo(ciclo_inicio) if ciclo_inicio else None
+    if explicito:
+        return explicito
+
+    base = _parse_ciclo(contrato_data.get('pmocCicloInicio')) if contrato_data.get('pmocCicloInicio') else None
+    if base:
+        ano_inicio_ciclo, mes_inicio_num = base
+    else:
+        mes_inicio_num = int(contrato_data.get('mes_inicio', 1))
+        ano_contrato = int(contrato_data.get('ano', datetime.now().year))
+        ano_inicio_ciclo = ano_contrato - 1 if mes_inicio_num > 1 else ano_contrato
+
+    hoje = hoje or datetime.now()
+    mes_atual = hoje.year * 100 + hoje.month
+    while (ano_inicio_ciclo + 1) * 100 + mes_inicio_num <= mes_atual:
+        ano_inicio_ciclo += 1
+    return ano_inicio_ciclo, mes_inicio_num
+
+
+def processar_dados_pmoc(empresa_id, contrato_id, ciclo_inicio=None):
     contrato_ref = db.collection("empresas").document(empresa_id).collection("contratos").document(contrato_id)
     contrato_doc = contrato_ref.get()
 
@@ -317,16 +360,22 @@ def processar_dados_pmoc(empresa_id, contrato_id):
 
     contrato_data = contrato_doc.to_dict()
 
-    mes_inicio_num = int(contrato_data.get('mes_inicio', 1))
-    ano_contrato = int(contrato_data.get('ano', datetime.now().year))
-
-    if mes_inicio_num > 1:
-        ano_inicio_ciclo = ano_contrato - 1
-    else:
-        ano_inicio_ciclo = ano_contrato
+    ano_inicio_ciclo, mes_inicio_num = resolver_inicio_ciclo(contrato_data, ciclo_inicio)
 
     header_nomes, header_nums = gerar_header_dinamico(mes_inicio_num)
     contrato_data['header_meses'] = header_nomes
+
+    # Meses (ano*100+mes) que pertencem ao ciclo — só as manutenções desse
+    # intervalo entram no PDF; as antigas continuam no app (histórico).
+    refs_ciclo = set()
+    for i in range(12):
+        idx = mes_inicio_num - 1 + i
+        refs_ciclo.add((ano_inicio_ciclo + idx // 12) * 100 + (idx % 12) + 1)
+    idx_fim = mes_inicio_num - 1 + 11
+    contrato_data['periodo_ciclo'] = (
+        f"{mes_inicio_num:02d}/{ano_inicio_ciclo} a "
+        f"{(idx_fim % 12) + 1:02d}/{ano_inicio_ciclo + idx_fim // 12}"
+    )
 
     hoje = datetime.now()
     data_atual_referencia = hoje.year * 100 + hoje.month
@@ -357,11 +406,14 @@ def processar_dados_pmoc(empresa_id, contrato_id):
 
             if data_obj:
                 ref = data_obj.year * 100 + data_obj.month
+                if ref not in refs_ciclo:
+                    continue
                 meses_com_manutencao.add(ref)
                 lista_historico.append({
                     "data_formatada": data_obj.strftime("%d/%m/%Y"),
                     "descricao": d.get("descricao", "Manutenção Preventiva"),
-                    "tipo": d.get("tipo", "Rotina")
+                    "tipo": d.get("tipo", "Rotina"),
+                    "tecnico": d.get("tecnico", ""),
                 })
 
         eq['manutencoes'] = lista_historico
@@ -418,13 +470,13 @@ def mesclar_pdfs(miolo_pdf_bytes, caminho_capa_trt):
     return output.getvalue()
 
 # ----------------- WORKER DA FILA -----------------
-def _gerar_pdf_worker(job_id: str, empresa_id: str, contrato_id: str):
+def _gerar_pdf_worker(job_id: str, empresa_id: str, contrato_id: str, ciclo_inicio: Optional[str] = None):
     """Roda em thread separada — gera o PDF sem matar o servidor."""
     try:
         with jobs_lock:
             jobs[job_id]["status"] = "processing"
 
-        contrato_obj, lista_equipamentos = processar_dados_pmoc(empresa_id, contrato_id)
+        contrato_obj, lista_equipamentos = processar_dados_pmoc(empresa_id, contrato_id, ciclo_inicio)
 
         template = env.get_template('pmoc.html')
         html_content = template.render(
@@ -455,15 +507,16 @@ def _gerar_pdf_worker(job_id: str, empresa_id: str, contrato_id: str):
 # ----------------- ENDPOINTS -----------------
 
 @app.post("/pmoc-pdf/iniciar/{empresa_id}/{contrato_id}")
-def iniciar_geracao_pdf(empresa_id: str, contrato_id: str):
-    """Inicia a geração em background e retorna um job_id."""
+def iniciar_geracao_pdf(empresa_id: str, contrato_id: str, ciclo: Optional[str] = None):
+    """Inicia a geração em background e retorna um job_id.
+    `ciclo` (YYYY-MM) opcional gera o PDF de um ciclo anterior."""
     job_id = str(uuid.uuid4())
     with jobs_lock:
         jobs[job_id] = {"status": "pending", "result": None, "error": None}
 
     t = threading.Thread(
         target=_gerar_pdf_worker,
-        args=(job_id, empresa_id, contrato_id),
+        args=(job_id, empresa_id, contrato_id, ciclo if _parse_ciclo(ciclo) else None),
         daemon=True
     )
     t.start()
@@ -508,8 +561,9 @@ def download_pdf(job_id: str):
 
 
 @app.get("/pmoc-loading/{empresa_id}/{contrato_id}", response_class=HTMLResponse)
-def pagina_loading(empresa_id: str, contrato_id: str):
+def pagina_loading(empresa_id: str, contrato_id: str, ciclo: Optional[str] = None):
     """Página de loading que inicia a geração e faz polling."""
+    ciclo_qs = f"?ciclo={ciclo}" if _parse_ciclo(ciclo) else ""
     return HTMLResponse(content=f"""<!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -920,7 +974,7 @@ async function poll() {{
 
 async function start() {{
   try {{
-    const res = await fetch(BASE + '/pmoc-pdf/iniciar/{empresa_id}/{contrato_id}', {{
+    const res = await fetch(BASE + '/pmoc-pdf/iniciar/{empresa_id}/{contrato_id}{ciclo_qs}', {{
       method: 'POST'
     }});
     const data = await res.json();

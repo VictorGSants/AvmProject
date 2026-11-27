@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import Modal from "../Modal";
 import FotoUpload from "./FotoUpload";
 import FotoCapturaOS from "../os/FotoCapturaOS";
 import VisualizadorFoto from "../os/VisualizadorFoto";
-import SeletorEquipamento from "../os/SeletorEquipamento";
 import RelatorioServicoOS from "../os/RelatorioServicoOS";
 import { criarOSRascunho, buscarOS } from "../../services/os/osService";
 import { getAppointment } from "../../services/agenda/getAppointment";
 import { gerarPdfRelatorioServico } from "../../services/relatorioServicoPdf";
 import {
   MapPin, Clock, User, FileText, CheckCircle,
-  Play, Trash2, ChevronRight, Car, ArrowLeft, Pencil, Wrench, FileDown,
+  Play, Trash2, ChevronRight, Car, ArrowLeft, Pencil, Wrench, FileDown, ClipboardList,
 } from "lucide-react";
 import { VEICULOS } from "../../hooks/useRotinas";
 
@@ -60,11 +59,13 @@ function InfoLinha({ Icone, label, children }) {
 
 // Etapas do fluxo:
 // "detalhes" → "edicao" (gestor, status agendado)
+// Agendamento com contrato só mostra lembrete de PMOC ao técnico.
 // "detalhes" → "finalizar" (RelatorioServicoOS, modo finalizar) → fecha a OS (técnico)
 // "detalhes" → "editarRelatorio" (RelatorioServicoOS, modo editar) → corrige
 //              relatório de uma OS já concluída (técnico revisitando)
 export default function DetalheAgendamento({ evento, tecnicos, contratos = [], aberto, onFechar, onAtualizar, onEditar, onExcluir }) {
   const { empresaId } = useParams();
+  const navigate = useNavigate();
   const [etapa, setEtapa] = useState("detalhes");
   const [salvando, setSalvando] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
@@ -205,26 +206,23 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
   }
 
   // ─── Ações ────────────────────────────────────────────────────────────
-  function iniciarServico() {
-    if (evento.contratoId) {
-      setEtapa("equipamento");
-    } else {
-      confirmarInicioServico(null);
-    }
-  }
-
-  async function confirmarInicioServico(equipamento) {
+  // Agendamento de contrato não marca mais PMOC pela agenda — só exibe um
+  // lembrete; o registro é feito pelo técnico na tela do PMOC do contrato.
+  async function iniciarServico() {
     setSalvando(true);
     try {
-      const { id, numero } = await criarRascunhoOS(equipamento);
-      await onAtualizar(evento.id, {
-        status: "em_andamento", osId: id, osNumero: numero,
-        equipamentoId: equipamento?.id || null, equipamentoNome: equipamento?.nome || "",
-      });
+      const { id, numero } = await criarRascunhoOS(null);
+      await onAtualizar(evento.id, { status: "em_andamento", osId: id, osNumero: numero });
       setEtapa("detalhes");
     } finally {
       setSalvando(false);
     }
+  }
+
+  function abrirPmocDoContrato() {
+    const contratoId = evento.contratoId;
+    handleFechar();
+    navigate(`/tecnico/${empresaId}/${contratoId}/pmoc`);
   }
 
   function avancarParaFinalizar() {
@@ -331,9 +329,7 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
   return (
     <>
     <Modal aberto={aberto && !exibirRelatorio} onClose={handleFechar} titulo={
-      etapa === "edicao"        ? "Editar Agendamento"
-      : etapa === "equipamento" ? "Selecionar Equipamento"
-      : evento.tipo
+      etapa === "edicao" ? "Editar Agendamento" : evento.tipo
     }>
       <div className="max-h-[75vh] overflow-y-auto pr-1 space-y-4">
 
@@ -409,6 +405,23 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
               <InfoLinha Icone={FileText} label="Observações">
                 <p className="text-sm text-gray-700 whitespace-pre-wrap">{evento.descricao}</p>
               </InfoLinha>
+            )}
+
+            {/* Lembrete de PMOC — agendamento vinculado a contrato */}
+            {eTecnico && evento.contratoId && evento.status !== "cancelado" && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                <div className="flex gap-2 text-sm text-amber-800">
+                  <ClipboardList size={16} className="flex-shrink-0 mt-0.5" />
+                  <p>
+                    <strong>Lembrete:</strong> este atendimento é de contrato. Não esqueça de
+                    registrar o PMOC dos equipamentos atendidos.
+                  </p>
+                </div>
+                <button onClick={abrirPmocDoContrato}
+                  className="w-full py-2 text-sm font-semibold text-amber-800 border border-amber-300 rounded-lg hover:bg-amber-100 transition-colors">
+                  Abrir PMOC do contrato
+                </button>
+              </div>
             )}
 
             {/* Registro fotográfico da OS — técnico, durante o atendimento */}
@@ -528,17 +541,6 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
               </button>
             )}
           </>
-        )}
-
-        {/* ── ETAPA: SELEÇÃO DE EQUIPAMENTO ───────────────── */}
-        {etapa === "equipamento" && (
-          <SeletorEquipamento
-            contratoId={evento.contratoId}
-            empresaId={empresaId}
-            disabled={salvando}
-            onSelecionar={confirmarInicioServico}
-            onPular={() => confirmarInicioServico(null)}
-          />
         )}
 
         {/* ── ETAPA: EDIÇÃO ───────────────────────────────── */}

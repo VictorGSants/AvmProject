@@ -151,21 +151,23 @@ export default function HistoricoManutencoes() {
                   className="p-4 bg-gray-100 rounded-xl shadow-inner"
                 >
                   <p className="font-semibold text-lg">
-                    <b>Descrição: </b>{m.descricao || "TESTE"}
+                    <b>Descrição: </b>{m.descricao || "—"}
                   </p>
 
-                  <p className="text-gray-700">
-                    <b>Observação:</b> {m.observacao || "OK"}
-                  </p>
+                  {m.observacao && (
+                    <p className="text-gray-700">
+                      <b>Observação:</b> {m.observacao}
+                    </p>
+                  )}
 
                   <p className="text-gray-600 mt-1">
                     <b>Data:</b>{" "}
-                    {m.data ? m.data.toLocaleDateString() : "(sem data)"}
+                    {m.data ? m.data.toLocaleDateString("pt-BR") : "(sem data)"}
                   </p>
 
                   <p className="text-gray-600 mt-1">
-                    <b>Técnico Responsavel: </b>{" "}
-                    {m.tecnico || "André Gonçalves"}
+                    <b>Técnico responsável: </b>{" "}
+                    {m.tecnico || "Não informado"}
                   </p>
                 </div>
               ))}
