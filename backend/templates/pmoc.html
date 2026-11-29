@@ -65,7 +65,7 @@
                 <td width="15%"><strong>TAG:</strong> {{ eq.codigo }}</td>
                 <td width="35%"><strong>Equipamento:</strong> {{ eq.nome }}</td>
                 <td width="35%"><strong>Local:</strong> {{ eq.local }}</td>
-                <td width="15%"><strong>Capacidade de Refrigeração:</strong> {{ eq.capacidadeDeRefrigeracao }}</td>
+                <td width="15%"><strong>Capacidade de Refrigeração:</strong> {{ eq.capacidadeDeRefrigeracao or eq.btus or "" }}</td>
             </tr>
         </table>
 
