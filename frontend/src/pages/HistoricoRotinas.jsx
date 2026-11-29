@@ -3,16 +3,16 @@ import { useParams } from "react-router-dom";
 import Header from "../components/Header";
 import { listarRotinas, excluirRotina } from "../services/rotinaService";
 import { EPIS, FERRAMENTAS_POR_VEICULO } from "../hooks/useRotinas";
+import { useVeiculos } from "../hooks/useVeiculos";
 import { toast } from "sonner";
-import { Car, Trash2, ChevronDown, ChevronUp, ClipboardCheck } from "lucide-react";
+import { Trash2, ChevronDown, ChevronUp, ClipboardCheck } from "lucide-react";
 
-const ICONE_VEICULO = {
-  Kombi: "🚐", Fiorino: "🚚", Strada: "🛻", Celta: "🚗",
-};
-
-function getNomeItem(id, veiculo) {
-  const todos = [...EPIS, ...(FERRAMENTAS_POR_VEICULO[veiculo] || [])];
-  return todos.find(i => i.id === id)?.item || id;
+// Procura o item no checklist atual do veículo e, se não achar (item removido
+// depois), na lista antiga — os ids da importação são os mesmos.
+function getNomeItem(id, veiculo, veiculos) {
+  const atual = veiculos.find(v => v.nome === veiculo)?.ferramentas || [];
+  const todos = [...EPIS, ...atual, ...(FERRAMENTAS_POR_VEICULO[veiculo] || [])];
+  return todos.find(i => i.id === id)?.item || "(item removido do checklist)";
 }
 
 function fmtDataHora(ts) {
@@ -27,6 +27,10 @@ export default function HistoricoRotinas() {
   const [loading, setLoading]       = useState(true);
   const [expandido, setExpandido]   = useState(null);
   const [filtroVeiculo, setFiltroVeiculo] = useState("");
+  const { veiculos } = useVeiculos(empresaId);
+  const iconeDe = nome => veiculos.find(v => v.nome === nome)?.icone || "🚗";
+  // Frota atual + veículos que só aparecem em registros antigos.
+  const nomesFiltro = [...new Set([...veiculos.map(v => v.nome), ...rotinas.map(r => r.veiculo).filter(Boolean)])];
 
   useEffect(() => {
     listarRotinas(empresaId)
@@ -59,7 +63,7 @@ export default function HistoricoRotinas() {
 
         {/* Filtro por veículo */}
         <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
-          {["", "Kombi", "Fiorino", "Strada", "Celta"].map(v => (
+          {["", ...nomesFiltro].map(v => (
             <button
               key={v || "todos"}
               onClick={() => setFiltroVeiculo(v)}
@@ -69,7 +73,7 @@ export default function HistoricoRotinas() {
                   : "bg-white text-gray-600 border-gray-200 hover:border-[#7b8cd4]"
               }`}
             >
-              {v ? `${ICONE_VEICULO[v]} ${v}` : "Todos"}
+              {v ? `${iconeDe(v)} ${v}` : "Todos"}
             </button>
           ))}
         </div>
@@ -95,7 +99,7 @@ export default function HistoricoRotinas() {
                     <div className="flex items-start justify-between">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-base">{ICONE_VEICULO[rotina.veiculo] || "🚗"}</span>
+                          <span className="text-base">{iconeDe(rotina.veiculo)}</span>
                           <span className="font-semibold text-gray-800 text-sm">{rotina.veiculo || "Veículo"}</span>
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${
                             rotina.completo
@@ -156,7 +160,7 @@ export default function HistoricoRotinas() {
                           {rotina.itensMarcados.map(id => (
                             <div key={id} className="flex items-center gap-2 text-xs text-gray-600">
                               <span className="text-green-500 flex-shrink-0">✓</span>
-                              <span>{getNomeItem(id, rotina.veiculo)}</span>
+                              <span>{getNomeItem(id, rotina.veiculo, veiculos)}</span>
                             </div>
                           ))}
                         </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useParams } from "react-router-dom";
 import Modal from "../Modal";
-import { VEICULOS } from "../../hooks/useRotinas";
+import { nomesParaSelecao, useVeiculos } from "../../hooks/useVeiculos";
 
 const TIPOS_SERVICO = [
   "Instalação",
@@ -25,6 +26,8 @@ const ESTADO_INICIAL = {
 };
 
 export default function FormNovoAgendamento({ aberto, onFechar, onSalvar, tecnicos, contratos = [] }) {
+  const { empresaId } = useParams();
+  const { ativos: veiculosAtivos } = useVeiculos(empresaId);
   const [form, setForm] = useState(ESTADO_INICIAL);
   const [erros, setErros] = useState({});
   const [salvando, setSalvando] = useState(false);
@@ -228,7 +231,7 @@ export default function FormNovoAgendamento({ aberto, onFechar, onSalvar, tecnic
               )}
             </label>
             <div className="grid grid-cols-2 gap-2">
-              {VEICULOS.map(v => (
+              {nomesParaSelecao(veiculosAtivos, form.veiculos).map(v => (
                 <button
                   key={v}
                   type="button"

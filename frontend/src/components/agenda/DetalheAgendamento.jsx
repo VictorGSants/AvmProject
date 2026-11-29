@@ -12,7 +12,7 @@ import {
   MapPin, Clock, User, FileText, CheckCircle,
   Play, Trash2, ChevronRight, Car, ArrowLeft, Pencil, Wrench, FileDown, ClipboardList,
 } from "lucide-react";
-import { VEICULOS } from "../../hooks/useRotinas";
+import { nomesParaSelecao, useVeiculos } from "../../hooks/useVeiculos";
 
 const TIPOS_SERVICO = [
   "Instalação",
@@ -66,6 +66,7 @@ function InfoLinha({ Icone, label, children }) {
 export default function DetalheAgendamento({ evento, tecnicos, contratos = [], aberto, onFechar, onAtualizar, onEditar, onExcluir }) {
   const { empresaId } = useParams();
   const navigate = useNavigate();
+  const { ativos: veiculosAtivos } = useVeiculos(empresaId);
   const [etapa, setEtapa] = useState("detalhes");
   const [salvando, setSalvando] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
@@ -668,7 +669,7 @@ export default function DetalheAgendamento({ evento, tecnicos, contratos = [], a
                 )}
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {VEICULOS.map(v => (
+                {nomesParaSelecao(veiculosAtivos, editForm.veiculos).map(v => (
                   <button key={v} type="button"
                     onClick={() => toggleVeiculoEdit(v)}
                     className={`py-2 rounded-xl text-sm font-semibold border transition-all active:scale-95 ${

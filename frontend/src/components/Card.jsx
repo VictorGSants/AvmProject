@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Bell,
   Car,
+  Truck,
   BookOpen,
   Users,
 } from "lucide-react";
@@ -130,6 +131,7 @@ export function CardsHome() {
         <CardItem title="Orçamentos"  icon={FileText}      path={`/gestor/${empresaId}/orcamentos`} />
         <CardItem title="Clientes"    icon={Users}         path={`/gestor/${empresaId}/clientes`} />
         <CardItem title="Checklists"  icon={Car}           path={`/gestor/${empresaId}/rotinas`} />
+        <CardItem title="Frota"       icon={Truck}         path={`/gestor/${empresaId}/frota`} />
         <CardItem title="Biblioteca"  icon={BookOpen}      path={`/gestor/${empresaId}/biblioteca`} />
       </main>
     </div>

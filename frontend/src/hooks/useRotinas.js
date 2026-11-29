@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 
-export const VEICULOS = ["Kombi", "Fiorino", "Strada", "Celta"];
+// A frota agora vem do Firestore (tela Frota / hooks/useVeiculos). A lista
+// FERRAMENTAS_POR_VEICULO abaixo é só o ponto de partida da importação e o
+// fallback enquanto a frota não foi importada.
 
 // EPIs sempre aparecem em qualquer veículo
 export const EPIS = [
@@ -139,13 +141,15 @@ function chaveVeiculo() {
   return `veiculo_tecnico_${localStorage.getItem("uid") || "tec"}`;
 }
 
-export function useRotinas() {
+// `veiculos`: frota (useVeiculos). O veículo escolhido é guardado pelo nome.
+export function useRotinas(veiculos = []) {
   const [veiculo, setVeiculoState] = useState(
     () => localStorage.getItem(chaveVeiculo()) || ""
   );
 
+  const dadosVeiculo = veiculos.find(v => v.nome === veiculo);
   const checklist = veiculo
-    ? [...EPIS, ...(FERRAMENTAS_POR_VEICULO[veiculo] || [])]
+    ? [...EPIS, ...(dadosVeiculo?.ferramentas || FERRAMENTAS_POR_VEICULO[veiculo] || [])]
     : EPIS;
 
   const categorias = [...new Set(checklist.map(i => i.categoria))];

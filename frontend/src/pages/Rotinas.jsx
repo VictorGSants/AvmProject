@@ -1,7 +1,8 @@
 import { useState } from "react";
 import Header from "../components/Header";
 import ItemChecklist from "../components/rotinas/ItemChecklist";
-import { useRotinas, VEICULOS } from "../hooks/useRotinas";
+import { useRotinas } from "../hooks/useRotinas";
+import { useVeiculos } from "../hooks/useVeiculos";
 import { registrarRotina } from "../services/rotinaService";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,19 +17,13 @@ const COR_CATEGORIA = {
   Veículo:        "bg-slate-100 text-slate-700 border-slate-200",
 };
 
-const ICONE_VEICULO = {
-  Kombi:   "🚐",
-  Fiorino: "🚚",
-  Strada:  "🛻",
-  Celta:   "🚗",
-};
-
 export default function Rotinas() {
   const { empresaId } = useParams();
+  const { veiculos, ativos, carregando: carregandoVeiculos } = useVeiculos(empresaId);
   const {
     checklist, categorias, marcados, veiculo, setVeiculo,
     total, totalMarcado, toggleItem, resetar,
-  } = useRotinas();
+  } = useRotinas(veiculos);
 
   const [registrando, setRegistrando] = useState(false);
   const [registro, setRegistro] = useState(null); // { nome, hora } após salvar
@@ -96,21 +91,29 @@ export default function Rotinas() {
             Veículo de hoje
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {VEICULOS.map(v => (
+            {ativos.map(v => (
               <button
-                key={v}
-                onClick={() => setVeiculo(v)}
-                className={`py-2.5 rounded-xl text-sm font-semibold border transition-all active:scale-95 flex items-center justify-center gap-2 ${
-                  veiculo === v
+                key={v.id}
+                onClick={() => setVeiculo(v.nome)}
+                className={`py-2.5 px-2 rounded-xl text-sm font-semibold border transition-all active:scale-95 flex flex-col items-center justify-center ${
+                  veiculo === v.nome
                     ? "bg-[#1a1a2e] text-white border-[#1a1a2e] shadow-sm"
                     : "bg-white text-gray-600 border-gray-200 hover:border-[#7b8cd4]"
                 }`}
               >
-                <span>{ICONE_VEICULO[v]}</span>
-                {v}
+                <span className="flex items-center gap-2"><span>{v.icone || "🚗"}</span>{v.nome}</span>
+                {v.placa && <span className="text-[10px] font-normal opacity-70">{v.placa}</span>}
               </button>
             ))}
           </div>
+          {carregandoVeiculos && ativos.length === 0 && (
+            <p className="text-xs text-gray-400 text-center py-2">Carregando veículos...</p>
+          )}
+          {veiculo && !carregandoVeiculos && !ativos.some(v => v.nome === veiculo) && (
+            <p className="text-xs text-amber-600 mt-2 text-center">
+              “{veiculo}” não está mais ativo na frota — escolha outro veículo.
+            </p>
+          )}
           {!veiculo && (
             <p className="text-xs text-amber-500 mt-2 text-center">
               Selecione o veículo para ver o checklist completo

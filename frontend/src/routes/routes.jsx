@@ -29,6 +29,7 @@ import GerenciarClientes from "../pages/GerenciarClientes";
 import SeedBiblioteca from "../pages/Seedbiblioteca";
 import SeedEquipamentosPhotoUnicamp from "../pages/SeedEquipamentosPhotoUnicamp";
 import HistoricoRotinas from "../pages/HistoricoRotinas";
+import Frota from "../pages/Frota";
 
 export default function RouterApp() {
   return (
@@ -48,6 +49,7 @@ export default function RouterApp() {
           <Route path="/gestor/:empresaId/clientes"           element={<ProtectedRoutes><GerenciarClientes /></ProtectedRoutes>} />
           <Route path="/gestor/:empresaId/biblioteca"         element={<ProtectedRoutes><GerenciarBiblioteca /></ProtectedRoutes>} />
           <Route path="/gestor/:empresaId/rotinas"            element={<ProtectedRoutes><HistoricoRotinas /></ProtectedRoutes>} />
+          <Route path="/gestor/:empresaId/frota"              element={<ProtectedRoutes><Frota /></ProtectedRoutes>} />
 
           <Route path="/gestor/:empresaId" element={<ProtectedRoutes><HomePageGestor /></ProtectedRoutes>} />
           <Route path="/gestor/:empresaId/contratos" element={<ProtectedRoutes><SelecionarContratos /></ProtectedRoutes>} />
